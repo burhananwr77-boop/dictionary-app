@@ -1,0 +1,57 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download 50000 words dictionary
+        run: |
+          mkdir -p app/src/main/assets
+          python3 - << 'PY'
+          import urllib.request, json
+          url = "https://kaikki.org/dictionary/English/kaikki.org-dictionary-English.jsonl"
+          seen = set()
+          out = open("app/src/main/assets/dictionary.tsv", "w", encoding="utf-8")
+          with urllib.request.urlopen(url) as r:
+              for line in r:
+                  if len(seen) >= 50000:
+                      break
+                  try:
+                      d = json.loads(line)
+                  except:
+                      continue
+                  word = d.get("word", "").strip()
+                  if not word or word.lower() in seen:
+                      continue
+                  ar = ""
+                  for s in d.get("senses", []):
+                      for t in s.get("translations", []):
+                          if t.get("lang_code") == "ar" and t.get("word"):
+                              ar = t["word"].strip()
+                              break
+                      if ar:
+                          break
+                  if ar:
+                      seen.add(word.lower())
+                      out.write(f"{word}\t{ar}\n")
+          out.close()
+          print("WORDS:", len(seen))
+          PY
+          wc -l app/src/main/assets/dictionary.tsv
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build APK
+        run: gradle assembleDebug --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dictionary-app
+          path: app/build/outputs/apk/debug/app-debug.apk
