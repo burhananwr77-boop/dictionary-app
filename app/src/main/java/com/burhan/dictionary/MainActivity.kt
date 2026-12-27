@@ -40,12 +40,12 @@ class MainActivity : Activity() {
   root.addView(row)
   input = EditText(this).apply{hint="اكتب أي كلمة أو جملة…";textSize=20f}
   root.addView(input)
-  searchBtn = Button(this).apply{text="🔍 ترجمة";textSize=18f;setTextColor(Color.WHITE);setOnClickListener{search()}}
+  searchBtn = Button(this).apply{text="🔍 ترجمة";textSize=18f;setTextColor(Color.WHITE);setOnClickListener{doSearch()}}
   root.addView(searchBtn)
   root.addView(Button(this).apply{text="📷 ترجمة بالكاميرا";textSize=18f;setOnClickListener{startActivityForResult(Intent(MediaStore.ACTION_IMAGE_CAPTURE),1)}})
   result = TextView(this).apply{text="جاري التحميل…";textSize=prefs.getInt("font",20).toFloat();setPadding(20,30,20,20)}
   root.addView(ScrollView(this).apply{addView(result)})
-  setContentView(root); applyColor(); load()
+  setContentView(root); applyColor(); loadWords()
  }
  override fun onActivityResult(req:Int,code:Int,data:Intent?){
   super.onActivityResult(req,code,data)
@@ -58,10 +58,27 @@ class MainActivity : Activity() {
     .addOnSuccessListener{
      val t=it.text.trim()
      if(t.isEmpty()) result.text="ما قدرت أقرأ كلام بالصورة، قرّب الكاميرا من الكلمة"
-     else {input.setText(t); search()}
+     else {input.setText(t); doSearch()}
     }
-    .addOnFailureListener{result.text="خطأ بقراءة الصورة: ${it.message}"}
+    .addOnFailureListener{result.text="خطأ بقراءة الصورة: "+it.message}
   }
  }
  private fun applyColor(){val c=colors[prefs.getInt("color",0)];header.background=GradientDrawable().apply{cornerRadius=40f;setColor(c)};searchBtn.background=GradientDrawable().apply{cornerRadius=30f;setColor(c)}}
- private fun load(){thread{val l=mutableListOf<Pair<String,String>>();try{assets.open("dictionary.tsv").bufferedReader().forEachLine{
+ private fun loadWords(){thread{val l=mutableListOf<Pair<String,String>>();try{assets.open("dictionary.tsv").bufferedReader().forEachLine{val p=it.split("\t");if(p.size>=2)l.add(p[0].trim() to p[1].trim())}}catch(e:Exception){};words=l;runOnUiThread{result.text="جاهز ✅ قاموس بدون نت: "+words.size+" كلمة\nوبالنت والكاميرا يترجم أي كلمة"}}}
+ private fun doSearch(){
+  val q=input.text.toString().trim(); if(q.isEmpty())return
+  result.text="جاري الترجمة…"
+  thread{
+   var online=""
+   try{
+    val ar=q.any{it in '\u0600'..'\u06FF'}
+    val pair=if(ar)"ar|en" else "en|ar"
+    val url="https://api.mymemory.translated.net/get?q="+URLEncoder.encode(q,"UTF-8")+"&langpair="+pair
+    online=JSONObject(URL(url).readText()).getJSONObject("responseData").getString("translatedText")
+   }catch(e:Exception){online="ما فيه إنترنت، هذي نتيجة القاموس:"}
+   val found=words.filter{it.first.lowercase()==q.lowercase()||it.second==q}.take(20)
+   val d=if(found.isEmpty())"" else "\n\n📚 من القاموس:\n"+found.joinToString("\n"){it.first+" = "+it.second}
+   runOnUiThread{result.text=q+"\n\n✅ "+online+d}
+  }
+ }
+}
