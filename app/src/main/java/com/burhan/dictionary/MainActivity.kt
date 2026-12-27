@@ -1,5 +1,4 @@
 package com.burhan.dictionary
-
 import android.app.Activity
 import android.content.SharedPreferences
 import android.graphics.Color
@@ -9,128 +8,54 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.View
 import android.widget.*
+import org.json.JSONObject
+import java.net.URL
+import java.net.URLEncoder
 import kotlin.concurrent.thread
-
 class MainActivity : Activity() {
-    private lateinit var prefs: SharedPreferences
-    private lateinit var root: LinearLayout
-    private lateinit var header: LinearLayout
-    private lateinit var searchBtn: Button
-    private lateinit var result: TextView
-    private lateinit var input: EditText
-    private var words = listOf<Pair<String, String>>()
-    private val colors = listOf(0xFF00897B.toInt(), 0xFF6A1B9A.toInt(), 0xFF1565C0.toInt(), 0xFF212121.toInt())
-    private val colorNames = listOf("أخضر", "بنفسجي", "أزرق", "أسود")
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-        prefs = getSharedPreferences("settings", MODE_PRIVATE)
-        root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(40, 40, 40, 40)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-        header = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(30, 60, 30, 60)
-        }
-        header.addView(TextView(this).apply {
-            text = "📖 قاموسي"
-            textSize = 34f
-            setTextColor(Color.WHITE)
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-        })
-        header.addView(TextView(this).apply {
-            text = "إنجليزي ⇄ عربي • يعمل بدون إنترنت"
-            textSize = 16f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-        })
-        root.addView(header)
-
-        val settingsRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-        settingsRow.addView(Button(this).apply {
-            text = "🎨 اللون"
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            setOnClickListener {
-                val next = (prefs.getInt("color", 0) + 1) % colors.size
-                prefs.edit().putInt("color", next).apply()
-                applyColor()
-                Toast.makeText(this@MainActivity, colorNames[next], Toast.LENGTH_SHORT).show()
-            }
-        })
-        settingsRow.addView(Button(this).apply {
-            text = "🔠 الخط +"
-            layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
-            setOnClickListener {
-                val size = prefs.getInt("font", 20)
-                prefs.edit().putInt("font", if (size >= 30) 18 else size + 2).apply()
-                result.textSize = prefs.getInt("font", 20).toFloat()
-            }
-        })
-        root.addView(settingsRow)
-
-        input = EditText(this).apply {
-            hint = "اكتب كلمة إنجليزية أو عربية…"
-            textSize = 20f
-        }
-        root.addView(input)
-        searchBtn = Button(this).apply {
-            text = "🔍 بحث / ترجمة"
-            textSize = 18f
-            setTextColor(Color.WHITE)
-            setOnClickListener { search() }
-        }
-        root.addView(searchBtn)
-        result = TextView(this).apply {
-            text = "جاري تحميل القاموس…"
-            textSize = prefs.getInt("font", 20).toFloat()
-            setPadding(20, 30, 20, 20)
-        }
-        root.addView(ScrollView(this).apply { addView(result) })
-        setContentView(root)
-        applyColor()
-        loadDictionary()
-    }
-
-    private fun applyColor() {
-        val c = colors[prefs.getInt("color", 0)]
-        header.background = GradientDrawable().apply {
-            cornerRadius = 40f
-            setColor(c)
-        }
-        searchBtn.background = GradientDrawable().apply {
-            cornerRadius = 30f
-            setColor(c)
-        }
-    }
-
-    private fun loadDictionary() {
-        thread {
-            val list = mutableListOf<Pair<String, String>>()
-            try {
-                assets.open("dictionary.tsv").bufferedReader().forEachLine {
-                    val p = it.split("\t")
-                    if (p.size >= 2) list.add(p[0].trim() to p[1].trim())
-                }
-            } catch (e: Exception) {
-                list.addAll(listOf("hello" to "مرحباً", "book" to "كتاب", "water" to "ماء", "love" to "حب", "school" to "مدرسة"))
-            }
-            words = list
-            runOnUiThread { result.text = "جاهز ✅ عدد الكلمات: ${words.size}\nاكتب كلمة واضغط بحث" }
-        }
-    }
-
-    private fun search() {
-        val q = input.text.toString().trim().lowercase()
-        if (q.isEmpty()) return
-        val found = words.filter {
-            it.first.lowercase() == q || it.second == q ||
-            it.first.lowercase().startsWith(q) || it.second.startsWith(q)
-        }.take(50)
-        result.text = if (found.isEmpty()) "ما لقيت نتيجة لـ: $q"
-        else found.joinToString("\n\n") { "${it.first}  =  ${it.second}" }
-    }
+ private lateinit var prefs: SharedPreferences
+ private lateinit var header: LinearLayout
+ private lateinit var searchBtn: Button
+ private lateinit var result: TextView
+ private lateinit var input: EditText
+ private var words = listOf<Pair<String,String>>()
+ private val colors = listOf(0xFF00897B.toInt(),0xFF6A1B9A.toInt(),0xFF1565C0.toInt(),0xFF212121.toInt())
+ override fun onCreate(b: Bundle?) {
+  super.onCreate(b)
+  prefs = getSharedPreferences("settings", MODE_PRIVATE)
+  val root = LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;setPadding(40,40,40,40);layoutDirection=View.LAYOUT_DIRECTION_RTL}
+  header = LinearLayout(this).apply{orientation=LinearLayout.VERTICAL;gravity=Gravity.CENTER;setPadding(30,60,30,60)}
+  header.addView(TextView(this).apply{text="📖 قاموسي";textSize=34f;setTextColor(Color.WHITE);typeface=Typeface.DEFAULT_BOLD;gravity=Gravity.CENTER})
+  header.addView(TextView(this).apply{text="إنجليزي ⇄ عربي • أي كلمة بالإنترنت";textSize=16f;setTextColor(Color.WHITE);gravity=Gravity.CENTER})
+  root.addView(header)
+  val row = LinearLayout(this)
+  row.addView(Button(this).apply{text="🎨 اللون";layoutParams=LinearLayout.LayoutParams(0,-2,1f);setOnClickListener{val n=(prefs.getInt("color",0)+1)%colors.size;prefs.edit().putInt("color",n).apply();applyColor()}})
+  row.addView(Button(this).apply{text="🔠 الخط +";layoutParams=LinearLayout.LayoutParams(0,-2,1f);setOnClickListener{val s=prefs.getInt("font",20);prefs.edit().putInt("font",if(s>=30)18 else s+2).apply();result.textSize=prefs.getInt("font",20).toFloat()}})
+  root.addView(row)
+  input = EditText(this).apply{hint="اكتب أي كلمة أو جملة…";textSize=20f}
+  root.addView(input)
+  searchBtn = Button(this).apply{text="🔍 ترجمة";textSize=18f;setTextColor(Color.WHITE);setOnClickListener{search()}}
+  root.addView(searchBtn)
+  result = TextView(this).apply{text="جاري التحميل…";textSize=prefs.getInt("font",20).toFloat();setPadding(20,30,20,20)}
+  root.addView(ScrollView(this).apply{addView(result)})
+  setContentView(root); applyColor(); load()
+ }
+ private fun applyColor(){val c=colors[prefs.getInt("color",0)];header.background=GradientDrawable().apply{cornerRadius=40f;setColor(c)};searchBtn.background=GradientDrawable().apply{cornerRadius=30f;setColor(c)}}
+ private fun load(){thread{val l=mutableListOf<Pair<String,String>>();try{assets.open("dictionary.tsv").bufferedReader().forEachLine{val p=it.split("\t");if(p.size>=2)l.add(p[0].trim() to p[1].trim())}}catch(e:Exception){};words=l;runOnUiThread{result.text="جاهز ✅ قاموس بدون نت: ${words.size} كلمة\nوبالنت يترجم أي كلمة أو جملة"}}}
+ private fun search(){
+  val q=input.text.toString().trim(); if(q.isEmpty())return
+  result.text="جاري الترجمة…"
+  thread{
+   var online=""
+   try{
+    val ar=q.any{it in '\u0600'..'\u06FF'}
+    val pair=if(ar)"ar|en" else "en|ar"
+    val url="https://api.mymemory.translated.net/get?q="+URLEncoder.encode(q,"UTF-8")+"&langpair="+pair
+    online=JSONObject(URL(url).readText()).getJSONObject("responseData").getString("translatedText")
+   }catch(e:Exception){online="ما فيه إنترنت، هذي نتيجة القاموس:"}
+   val found=words.filter{it.first.lowercase()==q.lowercase()||it.second==q}.take(20)
+   val d=if(found.isEmpty())"" else "\n\n📚 من القاموس:\n"+found.joinToString("\n"){"${it.first} = ${it.second}"}
+   runOnUiThread{result.text="$q\n\n✅ $online$d"}
+  }
+ }
 }
